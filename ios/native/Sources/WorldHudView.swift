@@ -926,12 +926,37 @@ struct SmallIconButton: View {
 
 // MARK: - Battle preview
 
-/// Attacker against defender, line by line as the game's battle preview computes it, with the attack button.
+/// Attacker against defender with the attack button: who is favoured, both health bars with the
+/// expected damage, the strengths and their modifiers. Nukes and air sweeps have no structured
+/// preview and show the game's battle table line by line.
 struct BattleCard: View {
     let battle: WorldHudState.Battle
     let press: (Int) -> Void
 
     var body: some View {
+        VStack(spacing: 10) {
+            if let preview = battle.preview {
+                BattlePreviewView(preview: preview)
+            } else {
+                rows
+            }
+            ForEach(Array(battle.buttons.enumerated()), id: \.offset) { index, button in
+                Button { press(index) } label: {
+                    Label(button.label, systemImage: "bolt.fill")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(Capsule().fill(Palette.unhappiness.opacity(button.enabled ? 0.85 : 0.3)))
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(!button.enabled)
+            }
+        }
+        .padding(12)
+        .card(cornerRadius: 20, tint: Palette.unhappiness.opacity(0.25))
+    }
+
+    private var rows: some View {
         VStack(spacing: 8) {
             ForEach(Array(battle.rows.enumerated()), id: \.offset) { index, row in
                 if index == 0 {
@@ -955,20 +980,167 @@ struct BattleCard: View {
                     .foregroundStyle(.white.opacity(0.85))
                 }
             }
-            ForEach(Array(battle.buttons.enumerated()), id: \.offset) { index, button in
-                Button { press(index) } label: {
-                    Label(button.label, systemImage: "bolt.fill")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(Capsule().fill(Palette.unhappiness.opacity(button.enabled ? 0.85 : 0.3)))
-                }
-                .buttonStyle(PressableStyle())
-                .disabled(!button.enabled)
+        }
+    }
+}
+
+/// The structured battle preview: verdict, names, health bars, strengths and modifiers.
+private struct BattlePreviewView: View {
+    typealias Preview = WorldHudState.Battle.Preview
+    typealias Side = WorldHudState.Battle.Side
+
+    let preview: Preview
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(preview.attacker.name).font(Theme.display(16, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "bolt.fill").font(.caption).foregroundStyle(Palette.unhappiness)
+                Spacer(minLength: 8)
+                Text(preview.defender.name).font(Theme.display(16, weight: .semibold)).lineLimit(1)
+            }
+            verdictPill
+            HStack(spacing: 12) {
+                healthColumn(preview.attacker, leading: true)
+                healthColumn(preview.defender, leading: false)
+            }
+            Divider().overlay(Theme.hairline)
+            HStack(alignment: .top, spacing: 12) {
+                strengthColumn(preview.attacker, final: preview.attackerStrength, against: preview.defenderStrength ?? preview.defender.baseStrength, leading: true)
+                strengthColumn(preview.defender, final: preview.defenderStrength, against: preview.attackerStrength ?? preview.attacker.baseStrength, leading: false)
+            }
+            ForEach(preview.notes, id: \.self) { note in
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
             }
         }
-        .padding(12)
-        .card(cornerRadius: 20, tint: Palette.unhappiness.opacity(0.25))
+    }
+
+    // MARK: Verdict
+
+    private enum Tone { case good, even, bad }
+
+    /// Who comes out ahead, from the same damage ranges the health bars show
+    private var verdict: (text: String, tone: Tone) {
+        let attacker = preview.attacker
+        let defender = preview.defender
+        if let capture = preview.capture { return (capture, .good) }
+        if defender.maxRemaining == 0 { return (L("Defender destroyed"), .good) }
+        if attacker.maxRemaining == 0 { return (L("Your unit will be destroyed"), .bad) }
+        if attacker.minRemaining == 0 { return (L("Your unit may be destroyed"), .bad) }
+        if defender.minRemaining == 0 { return (L("May destroy the defender"), .good) }
+        let dealt = Double(defender.health - defender.minRemaining + defender.health - defender.maxRemaining) / 2
+        let taken = Double(attacker.health - attacker.minRemaining + attacker.health - attacker.maxRemaining) / 2
+        if dealt >= taken * 1.5 { return (L("Favourable"), .good) }
+        if taken >= dealt * 1.5 { return (L("Unfavourable"), .bad) }
+        return (L("Even fight"), .even)
+    }
+
+    private var verdictPill: some View {
+        let (text, tone) = verdict
+        let color = color(for: tone)
+        let symbol: String
+        switch tone {
+        case .good: symbol = "checkmark.circle.fill"
+        case .even: symbol = "equal.circle.fill"
+        case .bad: symbol = "exclamationmark.triangle.fill"
+        }
+        return Label(text, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(color.opacity(0.18)))
+            .overlay(Capsule().strokeBorder(color.opacity(0.45), lineWidth: 1))
+    }
+
+    private func color(for tone: Tone) -> Color {
+        switch tone {
+        case .good: return Palette.happiness
+        case .even: return Palette.gold
+        case .bad: return Palette.unhappiness
+        }
+    }
+
+    // MARK: Health
+
+    private func healthColumn(_ side: Side, leading: Bool) -> some View {
+        VStack(alignment: leading ? .leading : .trailing, spacing: 4) {
+            HealthBar(side: side, mirrored: !leading)
+                .frame(height: 10)
+            Text(healthText(side))
+                .font(Theme.number(.footnote, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
+    }
+
+    private func healthText(_ side: Side) -> String {
+        if side.minRemaining == side.health && side.maxRemaining == side.health { return "\(side.health) HP" }
+        let range = side.minRemaining == side.maxRemaining ? "\(side.minRemaining)" : "\(side.minRemaining)–\(side.maxRemaining)"
+        return "\(side.health) → \(range) HP"
+    }
+
+    // MARK: Strength
+
+    private func strengthColumn(_ side: Side, final: Int?, against: Int, leading: Bool) -> some View {
+        let strength = final ?? side.baseStrength
+        let stronger = strength > against
+        return VStack(alignment: leading ? .leading : .trailing, spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: "shield.fill").font(.caption2)
+                if final != nil, final != side.baseStrength {
+                    Text("\(side.baseStrength) →").foregroundStyle(.secondary)
+                }
+                Text("\(strength)")
+                    .foregroundStyle(stronger ? Palette.happiness : .white)
+            }
+            .font(Theme.number(.subheadline, weight: .bold))
+            ForEach(side.modifiers, id: \.self) { modifier in
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if !leading { Spacer(minLength: 0) }
+                    Image(systemName: modifier.percent > 0 ? "arrow.up" : "arrow.down")
+                        .font(.caption2.weight(.bold))
+                    GameText("\(modifier.percent > 0 ? "+" : "")\(modifier.percent)% \(modifier.text)")
+                        .multilineTextAlignment(leading ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.caption)
+                .foregroundStyle(modifier.percent > 0 ? Palette.happiness : Palette.unhappiness)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
+    }
+}
+
+/// Current health with the expected damage: green is kept for sure, amber may be lost depending on
+/// the roll, red is lost for sure. The defender's bar fills from the trailing edge.
+private struct HealthBar: View {
+    let side: WorldHudState.Battle.Side
+    let mirrored: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let total = max(CGFloat(side.maxHealth), 1)
+            let unit = proxy.size.width / total
+            let kept = CGFloat(side.minRemaining) * unit
+            let maybe = CGFloat(side.maxRemaining - side.minRemaining) * unit
+            let lost = CGFloat(side.health - side.maxRemaining) * unit
+            HStack(spacing: 0) {
+                Rectangle().fill(Palette.happiness).frame(width: max(kept, 0))
+                Rectangle().fill(Palette.gold).frame(width: max(maybe, 0))
+                Rectangle().fill(Palette.unhappiness).frame(width: max(lost, 0))
+                Spacer(minLength: 0)
+            }
+            .environment(\.layoutDirection, mirrored ? .rightToLeft : .leftToRight)
+            .background(Color.white.opacity(0.12))
+            .clipShape(Capsule())
+        }
     }
 }
 
@@ -1028,6 +1200,10 @@ struct NotificationsPanel: View {
 
 /// Lays out content at its natural size and scales it down when it is wider than `maxWidth`,
 /// e.g. the stats row when gold and science grow to several digits on a narrow phone.
+///
+/// The size is read with `onAppear`/`onChange` on the geometry: a preference key here only ever
+/// delivered `.zero`, so the row was never scaled and widened the whole HUD past the screen edge.
+/// Until the first measurement arrives the frame is still capped at `maxWidth`.
 private struct ShrinkToFit: ViewModifier {
     let maxWidth: CGFloat
     @State private var natural: CGSize = .zero
@@ -1037,18 +1213,15 @@ private struct ShrinkToFit: ViewModifier {
         content
             .fixedSize()
             .background(GeometryReader { proxy in
-                Color.clear.preference(key: NaturalSizeKey.self, value: proxy.size)
+                Color.clear
+                    .onAppear { natural = proxy.size }
+                    .onChange(of: proxy.size) { natural = $0 }
             })
-            .onPreferenceChange(NaturalSizeKey.self) { natural = $0 }
             .scaleEffect(scale)
             .frame(width: natural == .zero ? nil : natural.width * scale,
                    height: natural == .zero ? nil : natural.height * scale)
+            .frame(maxWidth: maxWidth)
     }
-}
-
-private struct NaturalSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
 }
 
 extension View {

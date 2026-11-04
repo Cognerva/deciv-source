@@ -219,7 +219,33 @@ class WorldHudPresenter(private val worldScreen: WorldScreen) {
                     put("enabled", !button.isDisabled)
                 }
             }
+            table.preview?.let { preview ->
+                obj("preview") {
+                    obj("attacker") { previewSide(preview.attacker) }
+                    obj("defender") { previewSide(preview.defender) }
+                    preview.attackerStrength?.let { put("attackerStrength", it) }
+                    preview.defenderStrength?.let { put("defenderStrength", it) }
+                    put("capture", preview.capture?.takeIf { it.isNotEmpty() }?.tr())
+                    array("notes") { for (note in preview.notes) value(note.tr()) }
+                }
+            }
         }
+    }
+
+    private fun NativeUiJson.previewSide(side: com.unciv.ui.screens.worldscreen.bottombar.BattleTable.PreviewSide) {
+        put("name", plainText(side.name.tr(hideIcons = true)))
+        put("baseStrength", side.baseStrength)
+        array("modifiers") {
+            for ((key, percent) in side.modifiers) obj {
+                // Same wording as the Scene2D battle table's modifier rows
+                put("text", plainText((if (key.startsWith("vs ")) "vs [${key.drop(3)}]" else key).tr()))
+                put("percent", percent)
+            }
+        }
+        put("maxHealth", side.maxHealth)
+        put("health", side.health)
+        put("minRemaining", side.minRemaining)
+        put("maxRemaining", side.maxRemaining)
     }
 
     private fun NativeUiJson.notificationsJson() {

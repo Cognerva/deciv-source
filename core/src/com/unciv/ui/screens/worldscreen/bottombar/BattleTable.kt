@@ -59,7 +59,35 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
         touchable = Touchable.enabled
     }
 
+    /** One side of [Preview]: health now and the remaining health range after the attack */
+    class PreviewSide(
+        val name: String,
+        val baseStrength: Int,
+        /** Combat modifiers in percent, keyed by their untranslated description */
+        val modifiers: List<Pair<String, Int>>,
+        val maxHealth: Int,
+        val health: Int,
+        val minRemaining: Int,
+        val maxRemaining: Int,
+    )
+
+    /** The battle [simulateBattle] last drew, as data for the native battle card; null for nukes and air sweeps */
+    class Preview(
+        val attacker: PreviewSide,
+        val defender: PreviewSide,
+        /** Final strengths after modifiers, when any modifier applies */
+        val attackerStrength: Int?,
+        val defenderStrength: Int?,
+        /** "Occupied!" or "Captured!" when a melee attack takes the tile instead of fighting */
+        val capture: String?,
+        val notes: List<String>,
+    )
+
+    var preview: Preview? = null
+        private set
+
     private fun hide() {
+        preview = null
         isVisible = false
         clear()
         pack()
@@ -185,6 +213,12 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
 
     private fun simulateBattle(attacker: ICombatant, defender: ICombatant, tileToAttackFrom: Tile) {
         clear()
+        val notes = ArrayList<String>()
+        var finalStrengths: Pair<Int, Int>? = null
+        var capture: String? = null
+        // Health ranges as (minRemaining, maxRemaining); unchanged when there is no fight
+        var attackerRange = attacker.getHealth() to attacker.getHealth()
+        var defenderRange = defender.getHealth() to defender.getHealth()
 
         val attackerNameWrapper = Table()
         val attackerLabel = attacker.getName().toLabel(hideIcons = true)
@@ -209,16 +243,12 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
         add(attacker.getAttackingStrength(defender).tr() + attackIcon)
         add(defender.getDefendingStrength(attacker).tr() + defenceIcon).row()
 
-        val attackerModifiers =
-                BattleDamage.getAttackModifiers(attacker, defender, tileToAttackFrom).map {
-                    getModifierTable(it.key, it.value)
-                }
-        val defenderModifiers =
-                if (defender is MapUnitCombatant)
-                    BattleDamage.getDefenceModifiers(attacker, defender, tileToAttackFrom).map {
-                        getModifierTable(it.key, it.value)
-                    }
+        val attackerModifierValues = BattleDamage.getAttackModifiers(attacker, defender, tileToAttackFrom).toList()
+        val defenderModifierValues =
+                if (defender is MapUnitCombatant) BattleDamage.getDefenceModifiers(attacker, defender, tileToAttackFrom).toList()
                 else listOf()
+        val attackerModifiers = attackerModifierValues.map { getModifierTable(it.first, it.second) }
+        val defenderModifiers = defenderModifierValues.map { getModifierTable(it.first, it.second) }
 
         add(createModifiersScroll(attackerModifiers)).pad(0f).uniformX().fillY()
         add(createModifiersScroll(defenderModifiers)).pad(0f).uniformX().fillY().row()
@@ -229,6 +259,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
             val defenderStrength = BattleDamage.getDefendingStrength(attacker, defender, tileToAttackFrom).roundToInt()
             add(attackerStrength.tr() + attackIcon)
             add(defenderStrength.tr() + attackIcon).row()
+            finalStrengths = attackerStrength to defenderStrength
         }
 
         // from Battle.addXp(), check for can't gain more XP from Barbarians
@@ -238,6 +269,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
         ) {
             add("Cannot gain more XP from Barbarians".toLabel(fontSize = 16).apply { wrap = true }).width(quarterScreen)
             row()
+            notes += "Cannot gain more XP from Barbarians"
         }
 
         if (attacker.isMelee() &&
@@ -249,6 +281,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
                 else -> "Captured!"
             }
             add(defeatedText.toLabel())
+            capture = defeatedText
         } else {
             var maxDamageToDefender = BattleDamage.calculateDamageToDefender(attacker, defender, tileToAttackFrom, 1f)
             var minDamageToDefender = BattleDamage.calculateDamageToDefender(attacker, defender, tileToAttackFrom, 0f)
@@ -259,6 +292,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
             if (attacker is MapUnitCombatant && defender is MapUnitCombatant && attacker.unit.hasUnique(UniqueType.ExtraRangedAttack)) {
                 add("Will perform an extra ranged attack".toLabel(fontSize = 16).apply { wrap = true }).width(quarterScreen)
                 row()
+                notes += "Will perform an extra ranged attack"
 
                 var maxExtraDamageToDefender = 0
                 var minExtraDamageToDefender = 0
@@ -281,6 +315,8 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
             val defenderHealth = defender.getHealth()
             val minRemainingLifeDefender = max(defenderHealth-maxDamageToDefender, 0)
             val maxRemainingLifeDefender = max(defenderHealth-minDamageToDefender, 0)
+            attackerRange = minRemainingLifeAttacker to maxRemainingLifeAttacker
+            defenderRange = minRemainingLifeDefender to maxRemainingLifeDefender
 
             add(getHealthBar(attacker.getMaxHealth(), attacker.getHealth(), maxRemainingLifeAttacker, minRemainingLifeAttacker))
             add(getHealthBar(defender.getMaxHealth(), defender.getHealth(), maxRemainingLifeDefender, minRemainingLifeDefender, true)).row()
@@ -302,6 +338,17 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
         }
 
         row().pad(5f)
+
+        preview = Preview(
+            attacker = PreviewSide(attacker.getName(), attacker.getAttackingStrength(defender), attackerModifierValues,
+                attacker.getMaxHealth(), attacker.getHealth(), attackerRange.first, attackerRange.second),
+            defender = PreviewSide(defender.getName(), defender.getDefendingStrength(attacker), defenderModifierValues,
+                defender.getMaxHealth(), defender.getHealth(), defenderRange.first, defenderRange.second),
+            attackerStrength = finalStrengths?.first,
+            defenderStrength = finalStrengths?.second,
+            capture = capture,
+            notes = notes,
+        )
 
         if (worldScreen.canChangeState) {
             val attackText: String = when (attacker) {
@@ -369,6 +416,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
 
     private fun simulateNuke(attacker: MapUnitCombatant, targetTile: Tile) {
         clear()
+        preview = null
 
         val attackerNameWrapper = Table()
         val attackerLabel = attacker.getName().toLabel(hideIcons = true)
@@ -431,6 +479,7 @@ class BattleTable(val worldScreen: WorldScreen) : Table() {
 
     private fun simulateAirsweep(attacker: MapUnitCombatant, targetTile: Tile) {
         clear()
+        preview = null
 
         val attackerNameWrapper = Table()
         val attackerLabel = attacker.getName().toLabel(hideIcons = true)

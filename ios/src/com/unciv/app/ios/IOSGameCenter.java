@@ -6,6 +6,8 @@ import com.unciv.ui.nativeui.GameCenterProgress;
 final class IOSGameCenter implements GameCenterProgress.Platform {
     @Override
     public void authenticate() {
+        // Scripted simulator runs: a signed-out simulator's sign-in sheet would cover the game
+        if (IOSLauncher.getUiScript() != null) return;
         NativeUIBridge.gameCenterAuthenticate();
     }
 

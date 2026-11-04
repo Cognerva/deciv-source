@@ -352,8 +352,32 @@ struct WorldHudState: Decodable, Equatable {
             let label: String
             let enabled: Bool
         }
+        /// One side of the fight: health now and the range it ends at after the attack
+        struct Side: Decodable, Equatable, Hashable {
+            struct Modifier: Decodable, Equatable, Hashable {
+                let text: String
+                let percent: Int
+            }
+            let name: String
+            let baseStrength: Int
+            let modifiers: [Modifier]
+            let maxHealth: Int
+            let health: Int
+            let minRemaining: Int
+            let maxRemaining: Int
+        }
+        struct Preview: Decodable, Equatable, Hashable {
+            let attacker: Side
+            let defender: Side
+            let attackerStrength: Int?
+            let defenderStrength: Int?
+            let capture: String?
+            let notes: [String]
+        }
         let rows: [Row]
         let buttons: [Button]
+        /// Structured unit-against-unit preview; nil for nukes and air sweeps, which show `rows`
+        let preview: Preview?
     }
 
     struct Notification: Decodable, Equatable {

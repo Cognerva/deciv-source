@@ -113,6 +113,8 @@ internal class SupportPopup(private val screen: BaseScreen) : Popup(screen) {
             ownedSummaryLabel?.setText(ownedProductsText())
             pack()
             fitOrCenterContentIntoVisibleArea()
+            // Presented as a native card, which only re-reads the buttons when told to
+            refreshNative()
         }
     }
 

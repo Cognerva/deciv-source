@@ -83,6 +83,33 @@ object NativeScriptScreens {
                         com.unciv.logic.automation.city.ConstructionAutomation(city.cityConstructions).chooseNextConstruction()
                 world.shouldUpdate = true
             }
+            name == "wideStats" -> {
+                // The widest top bar stats: six-digit gold and a policy ready to adopt
+                civ.addGold(123456 - civ.gold)
+                civ.policies.addCulture(civ.policies.getCultureNeededForNextPolicy())
+                world.shouldUpdate = true
+            }
+            name == "battle" -> {
+                // An enemy next to one of our melee units, selected as its target: the battle preview
+                val enemyCiv = runCatching { civ.gameInfo.getBarbarianCivilization() }.getOrNull()
+                    ?: civ.gameInfo.getAliveMajorCivs().firstOrNull { it != civ && civ.isAtWarWith(it) }
+                    ?: return println("[UiScript] battle: no enemy civ")
+                fun freeNeighbour(unit: com.unciv.logic.map.mapunit.MapUnit) = unit.getTile().neighbors
+                    .firstOrNull { it.isLand && !it.isImpassible() && it.getUnits().none() && !it.isCityCenter() }
+                val unit = civ.units.getCivUnits()
+                    .firstOrNull { it.baseUnit.isMelee() && !it.isCivilian() && !it.isEmbarked() && freeNeighbour(it) != null }
+                    ?: civ.getCapital()?.let { civ.units.placeUnitNearTile(it.location, "Swordsman") }
+                    ?: return println("[UiScript] battle: no melee unit")
+                val target = freeNeighbour(unit) ?: return println("[UiScript] battle: no free tile next to ${unit.name}")
+                val enemy = civ.gameInfo.tileMap.placeUnitNearTile(target.position, "Spearman", enemyCiv) ?: return println("[UiScript] battle: could not place")
+                println("[UiScript] battle: ${unit.name} at ${unit.getTile().position} vs ${enemy.name} at ${enemy.getTile().position}")
+                unit.currentMovement = unit.getMaxMovement().toFloat()
+                civ.cache.updateViewableTiles()
+                val view = world.selectedGameView
+                world.bottomUnitTable.selectUnit(view.getForeignMapUnitView(unit).tryGetMapUnitView()!!)
+                world.mapHolder.onTileClicked(view.getTile(enemy.getTile()))
+                world.shouldUpdate = true
+            }
             name == "skipIdleUnits" -> {
                 // As if the player had told every idle unit to wait this turn
                 for (unit in civ.units.getDueUnits().toList()) unit.due = false

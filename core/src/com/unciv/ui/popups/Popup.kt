@@ -329,7 +329,7 @@ open class Popup(
     }
 
     /** Re-reads the content after it changed while presented natively */
-    private fun refreshNative() {
+    protected fun refreshNative() {
         if (!shownNatively) return
         val content = NativePopupReader.read(innerTable)
         if (content == null) {
