@@ -477,7 +477,7 @@ private fun logRunningThreads() {
 
     companion object {
         //region AUTOMATICALLY GENERATED VERSION DATA - DO NOT CHANGE THIS REGION, INCLUDING THIS COMMENT
-        val VERSION = Version("4.21.11", 1291)
+        val VERSION = Version("4.21.11", 1292)
         //endregion
 
         /**
