@@ -36,8 +36,12 @@ public final class IOSLauncher extends IOSApplication.Delegate {
                 legacyUi = true;
             } else if ("--ui-script".equals(argv[i]) && i + 1 < argv.length) {
                 uiScript = argv[++i];
+            } else if ("--silent".equals(argv[i])) {
+                System.setProperty("deciv.silent", "true");
             }
         }
+        // Local simulator harness runs are always silent: someone may be working next to the Mac
+        if (uiScript != null || screenshotScene != null) System.setProperty("deciv.silent", "true");
     }
 
     @Override

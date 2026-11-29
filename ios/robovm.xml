@@ -22,6 +22,7 @@
                 <include>Icon-*.png</include>
                 <include>AltIcon-*.png</include>
                 <include>Assets.car</include>
+                <include>*.lproj/**</include>
             </includes>
         </resource>
     </resources>

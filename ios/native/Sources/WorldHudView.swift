@@ -197,7 +197,7 @@ struct WorldHudView: View {
             StatChip(stat: "Science", value: signed(hud.stats.science)) { perform("stat:Science", .light) }
             StatChip(stat: hud.stats.happiness < 0 ? "Malcontent" : "Happiness",
                      value: "\(hud.stats.happiness)",
-                     rate: hud.stats.goldenAge ? "Golden Age" : nil,
+                     rate: hud.stats.goldenAge ? L("Golden Age") : nil,
                      valueColor: hud.stats.happiness < 0 ? Palette.unhappiness : nil) { perform("stat:Happiness", .light) }
             StatChip(stat: "Culture", value: signed(hud.stats.culture), rate: policyHint,
                      rateColor: hud.stats.turnsToPolicy == 0 ? Palette.culture : nil) { perform("stat:Culture", .light) }
@@ -211,7 +211,7 @@ struct WorldHudView: View {
     private var policyHint: String? {
         switch hud.stats.turnsToPolicy {
         case 0: return L("Policy ready")
-        case let turns where turns > 0: return "\(turns)t"
+        case let turns where turns > 0: return turnsShort(turns)
         default: return nil
         }
     }
@@ -229,7 +229,7 @@ struct WorldHudView: View {
                         .background(CardBackground(shape: Circle(), tint: hud.research.needsChoice ? Palette.science.opacity(0.9) : Palette.science.opacity(0.35)))
                         .overlay(alignment: .bottom) {
                             if let turns = hud.research.turns {
-                                Text("\(turns)t")
+                                Text(turnsShort(turns))
                                     .font(.system(size: 10, weight: .heavy, design: .rounded))
                                     .padding(.horizontal, 5)
                                     .frame(minHeight: 16)
@@ -314,7 +314,7 @@ struct WorldHudView: View {
             Button { perform("unit:next", .light) } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "figure.walk")
-                    Text("\(hud.idleUnits) idle")
+                    Text(L("[\(hud.idleUnits)] idle"))
                         .font(Theme.number(.subheadline))
                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).opacity(0.6)
                 }
@@ -403,19 +403,19 @@ struct GameMenuDrawer: View {
                         SmallIconButton(symbol: "xmark") { dismiss() }
                     }
 
-                    section("Game", rows: [
+                    section(L("Game"), rows: [
                         hud.menu.showSave ? Row(id: "menu:save", title: L("Save game"), symbol: "square.and.arrow.down.fill", color: Palette.science) : nil,
                         Row(id: "menu:load", title: L("Load game"), symbol: "folder.fill", color: Theme.accent),
                         Row(id: "menu:newGame", title: L("Start new game"), symbol: "plus", color: Palette.happiness),
                         Row(id: "menu:mainMenu", title: L("Main menu"), symbol: "house.fill", color: Color(white: 0.75)),
                     ])
-                    section("Empire", rows: [
+                    section(L("Empire"), rows: [
                         Row(id: "overview", title: L("Empire overview"), symbol: "chart.bar.xaxis", color: Theme.accent),
                         Row(id: "menu:victory", title: L("Victory status"), symbol: "trophy.fill", color: Palette.gold),
                         hud.menu.showDiplomacy ? Row(id: "diplomacy", title: L("Diplomacy"), symbol: "globe.europe.africa.fill", color: Palette.science) : nil,
                         Row(id: "menu:civilopedia", title: L("Civilopedia"), symbol: "book.closed.fill", color: Palette.culture),
                     ])
-                    section("Settings", rows: [
+                    section(L("Settings"), rows: [
                         Row(id: "menu:options", title: L("Options"), symbol: "gearshape.fill", color: Color(white: 0.75)),
                         hud.menu.showMusic ? Row(id: "menu:music", title: L("Music"), symbol: "music.note", color: Palette.culture) : nil,
                     ])
@@ -576,7 +576,7 @@ struct UnitCard: View {
                         .font(Theme.display(18, weight: .semibold))
                         .lineLimit(1)
                     if unit.health < 100 {
-                        Tag(text: "\(unit.health) HP", color: unit.health < 40 ? Palette.unhappiness : Palette.gold)
+                        Tag(text: L("[\(unit.health)] HP"), color: unit.health < 40 ? Palette.unhappiness : Palette.gold)
                     }
                 }
                 HStack(spacing: 10) {
@@ -616,7 +616,7 @@ struct UnitCard: View {
 
     private var xpRow: some View {
         HStack(spacing: 8) {
-            Text("XP")
+            Text(L("XP"))
                 .font(.system(size: 10, weight: .heavy))
                 .foregroundStyle(.secondary)
             Meter(value: Double(unit.xp) / Double(max(unit.xpNext, 1)), color: unit.canPromote ? Palette.gold : Palette.science)
@@ -1081,9 +1081,9 @@ private struct BattlePreviewView: View {
     }
 
     private func healthText(_ side: Side) -> String {
-        if side.minRemaining == side.health && side.maxRemaining == side.health { return "\(side.health) HP" }
+        if side.minRemaining == side.health && side.maxRemaining == side.health { return L("[\(side.health)] HP") }
         let range = side.minRemaining == side.maxRemaining ? "\(side.minRemaining)" : "\(side.minRemaining)–\(side.maxRemaining)"
-        return "\(side.health) → \(range) HP"
+        return L("[\(side.health)] → [\(range)] HP")
     }
 
     // MARK: Strength

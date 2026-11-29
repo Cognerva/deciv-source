@@ -287,3 +287,8 @@ enum Strings {
 func L(_ key: String) -> String {
     Strings.translate(key)
 }
+
+/// A turn count in its short form for tight spots, e.g. "5t" (key `[amount]t`).
+func turnsShort<T: CustomStringConvertible>(_ turns: T) -> String {
+    L("[\(turns)]t")
+}

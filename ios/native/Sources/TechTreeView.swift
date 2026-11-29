@@ -77,7 +77,7 @@ struct TechTreeView: View {
                     .minimumScaleFactor(0.8)
                 HStack(spacing: 4) {
                     StatIcon(stat: "Science", size: 13)
-                    Text("+\(tree.science) per turn")
+                    Text(L("+[\(tree.science)] per turn"))
                         .font(Theme.number(.caption, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -349,7 +349,7 @@ private struct TechCard: View {
                             .font(.caption)
                             .foregroundStyle(Palette.gold)
                     } else if tech.turns > 0 {
-                        Text("\(tech.turns)t")
+                        Text(turnsShort(tech.turns))
                             .font(Theme.number(.caption2))
                             .foregroundStyle(.secondary)
                     }

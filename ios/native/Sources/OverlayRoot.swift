@@ -19,7 +19,7 @@ struct OverlayRoot: View {
                 MainMenuView(menu: menu, perform: { model.perform("menu:" + $0) })
                     .transition(.opacity)
             case .world(let hud):
-                if hud.visible {
+                if hud.visible && !model.hudHidden {
                     WorldHudView(hud: hud, minimap: model.minimap,
                                  perform: { id, haptic in model.perform("hud:" + id, haptic: haptic) },
                                  send: { model.send("hud:" + $0) })

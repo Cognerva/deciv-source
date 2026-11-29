@@ -68,7 +68,8 @@ class DiplomacyPresenter(private val screen: DiplomacyScreen) : NativeFormPresen
                 row("civ.${civ.civName}", civ.civName, icon = badge(civ),
                     detail = when {
                         civ.isDefeated() -> "Defeated"
-                        civ.isCityState -> "${civ.cityStateType.name} · ${level.name}"
+                        // Two translated words; as one string the pair has no translation key
+                        civ.isCityState -> "${civ.cityStateType.name.tr()} · ${level.name.tr()}"
                         else -> level.name
                     },
                     tag = when {

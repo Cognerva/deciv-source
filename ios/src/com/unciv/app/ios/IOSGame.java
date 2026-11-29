@@ -26,6 +26,7 @@ import com.unciv.utils.StoreProduct;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.robovm.apple.foundation.NSBundle;
 import java.util.Set;
 import kotlin.coroutines.Continuation;
 import kotlin.coroutines.CoroutineContext;
@@ -209,9 +210,43 @@ public final class IOSGame extends UncivGame {
         return 0;
     }
 
+    /**
+     * The game language iOS picked for this app: the first of the user's preferred languages
+     * (or the per-app language in Settings) that Info.plist CFBundleLocalizations declares.
+     * Mapped to the exact locale of Unciv's LocaleCode, which matches language and country, so
+     * that e.g. German on a US-region device or Spanish (Mexico) still finds its translation.
+     */
     @Override
     public Locale getDefaultLocale() {
+        try {
+            java.util.List<String> preferred = NSBundle.getMainBundle().getPreferredLocalizations();
+            if (preferred != null && !preferred.isEmpty()) {
+                Locale mapped = BUNDLE_LOCALES.get(preferred.get(0));
+                if (mapped != null) return mapped;
+            }
+        } catch (Throwable ignored) {
+            // Fall back to the JVM default below
+        }
         return Locale.getDefault();
+    }
+
+    /** CFBundleLocalizations code to the Locale of the matching LocaleCode entry. */
+    private static final java.util.Map<String, Locale> BUNDLE_LOCALES = new java.util.HashMap<>();
+    static {
+        String[][] pairs = {
+            {"en", "en", "US"}, {"de", "de", "DE"}, {"fr", "fr", "FR"}, {"es", "es", "ES"},
+            {"pt-BR", "pt", "BR"}, {"pt-PT", "pt", "PT"}, {"it", "it", "IT"}, {"ru", "ru", "RU"},
+            {"uk", "uk", "UA"}, {"pl", "pl", "PL"}, {"tr", "tr", "TR"}, {"ja", "ja", "JP"},
+            {"ko", "ko", "KR"}, {"zh-Hans", "zh", "CN"}, {"zh-Hant", "zh", "TW"}, {"nl", "nl", "NL"},
+            {"sv", "sv", "SE"}, {"id", "in", "ID"}, {"hu", "hu", "HU"}, {"vi", "vi", "VN"},
+            {"ca", "ca", "ES"}, {"hr", "hr", "HR"},
+        };
+        for (String[] pair : pairs) BUNDLE_LOCALES.put(pair[0], new Locale(pair[1], pair[2]));
+    }
+
+    @Override
+    public void requestStoreReview() {
+        ReviewBridge.request();
     }
 
     @Override

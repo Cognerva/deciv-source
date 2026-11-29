@@ -118,7 +118,7 @@ struct CityScreenView: View {
             }
             VStack(spacing: 10) {
                 Picker("", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases, id: \.self) { Text(L($0.rawValue)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 Group {
@@ -176,9 +176,9 @@ struct CityScreenView: View {
                         .font(Theme.display(20))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    if city.isPuppet { Tag(text: "Puppet", color: .gray) }
-                    if city.isRazing { Tag(text: "Razing", symbol: "flame.fill", color: Palette.unhappiness) }
-                    if city.inResistance { Tag(text: "Resistance", color: Palette.unhappiness) }
+                    if city.isPuppet { Tag(text: L("Puppet"), color: .gray) }
+                    if city.isRazing { Tag(text: L("Razing"), symbol: "flame.fill", color: Palette.unhappiness) }
+                    if city.inResistance { Tag(text: L("Resistance"), color: Palette.unhappiness) }
                 }
                 growthLine
             }
@@ -204,7 +204,7 @@ struct CityScreenView: View {
                 .foregroundStyle(city.growth.starving ? Palette.unhappiness : .secondary)
                 .lineLimit(1)
             if city.turnsToExpand > 0 {
-                Text("· border in \(city.turnsToExpand)")
+                Text("· " + L("border in [\(city.turnsToExpand)]"))
                     .font(Theme.number(.caption2, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -213,9 +213,9 @@ struct CityScreenView: View {
     }
 
     private var growthText: String {
-        if city.growth.starving { return "Starving · \(city.growth.turns)t" }
-        if city.growth.growing && city.growth.turns > 0 { return "Grows in \(city.growth.turns)" }
-        return "Stagnant"
+        if city.growth.starving { return "\(L("Starving")) · \(turnsShort(city.growth.turns))" }
+        if city.growth.growing && city.growth.turns > 0 { return L("Grows in [\(city.growth.turns)]") }
+        return L("Stagnant")
     }
 
     /// Yields; tapping one focuses citizens on it (tap again to clear), as in the Scene2D screen.
@@ -269,8 +269,8 @@ struct CityScreenView: View {
         let scrolls = (tab == .citizens ? 320 : estimatedBuildingsHeight) > maxHeight - 60
         return VStack(spacing: 10) {
             Picker("", selection: $tab) {
-                Text(Tab.buildings.rawValue).tag(Tab.buildings)
-                Text(Tab.citizens.rawValue).tag(Tab.citizens)
+                Text(L(Tab.buildings.rawValue)).tag(Tab.buildings)
+                Text(L(Tab.citizens.rawValue)).tag(Tab.citizens)
             }
             .pickerStyle(.segmented)
             Group {
@@ -299,7 +299,7 @@ struct CityScreenView: View {
     private func productionContent(scrolls: Bool = true) -> some View {
         OptionalScroll(scrolls: scrolls) {
             VStack(alignment: .leading, spacing: 10) {
-                SectionTitle("Producing")
+                SectionTitle(L("Producing"))
                 if let current = city.queue.first {
                     currentConstruction(current)
                 } else {
@@ -311,7 +311,7 @@ struct CityScreenView: View {
 
                 if city.canChange {
                     Button { showPicker = true } label: {
-                        Label(city.queue.isEmpty ? "Choose production" : "Add to queue", systemImage: "plus")
+                        Label(L(city.queue.isEmpty ? "Choose production" : "Add to queue"), systemImage: "plus")
                             .font(.subheadline.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .modifier(PrimaryCapsule())
@@ -320,7 +320,7 @@ struct CityScreenView: View {
                 }
 
                 if city.queue.count > 1 {
-                    SectionTitle("Queue")
+                    SectionTitle(L("Queue"))
                     ForEach(Array(city.queue.enumerated().dropFirst()), id: \.offset) { index, entry in
                         queueRow(entry, index: index)
                     }
@@ -343,7 +343,7 @@ struct CityScreenView: View {
                     } else {
                         HStack(spacing: 6) {
                             Meter(value: entry.progress, color: Color.stat("Production"), height: 6)
-                            Text(entry.turns > 0 ? "\(entry.turns)t" : "–")
+                            Text(entry.turns > 0 ? turnsShort(entry.turns) : "–")
                                 .font(Theme.number(.caption))
                                 .foregroundStyle(.secondary)
                         }
@@ -384,8 +384,8 @@ struct CityScreenView: View {
         }
         .padding(.vertical, 2)
         .contextMenu {
-            if entry.canLower { Button("Move down") { perform("lower:\(index)", .light) } }
-            Button("Details") { detailFor = entry.id; perform("select:\(entry.id)", .light) }
+            if entry.canLower { Button(L("Move down")) { perform("lower:\(index)", .light) } }
+            Button(L("Details")) { detailFor = entry.id; perform("select:\(entry.id)", .light) }
         }
     }
 
@@ -415,7 +415,7 @@ struct CityScreenView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 4) {
                                         Text(building.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                        if building.free { Tag(text: "Free", color: Palette.happiness) }
+                                        if building.free { Tag(text: L("Free"), color: Palette.happiness) }
                                     }
                                     StatRow(stats: building.stats, size: 11)
                                 }
@@ -435,7 +435,7 @@ struct CityScreenView: View {
     private func citizensContent(scrolls: Bool = true) -> some View {
         OptionalScroll(scrolls: scrolls) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionTitle("Focus")
+                SectionTitle(L("Focus"))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 8)], spacing: 8) {
                     ForEach(city.focusOptions) { option in
                         let selected = option.id == city.focus
@@ -462,7 +462,7 @@ struct CityScreenView: View {
                     }
                 }
                 if city.freePopulation > 0 {
-                    Label("\(city.freePopulation) unassigned citizen\(city.freePopulation == 1 ? "" : "s")", systemImage: "person.fill.questionmark")
+                    Label("\(L("Unassigned population")): \(city.freePopulation)", systemImage: "person.fill.questionmark")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Palette.gold)
                 }
@@ -499,7 +499,7 @@ struct CityScreenView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(tile.title).font(.subheadline.weight(.bold)).lineLimit(1)
-                    if tile.isWorked { Tag(text: tile.isLocked ? "Worked · locked" : "Worked", color: Palette.happiness) }
+                    if tile.isWorked { Tag(text: tile.isLocked ? "\(L("Worked")) · \(L("locked"))" : L("Worked"), color: Palette.happiness) }
                 }
                 if !tile.stats.isEmpty { StatRow(stats: tile.stats, size: 15) }
                 if !tile.lines.isEmpty {
@@ -529,7 +529,7 @@ struct CityScreenView: View {
                 }
                 if tile.canLock {
                     Button { perform(tile.isLocked ? "tile:unlock" : "tile:lock", .light) } label: {
-                        Label(tile.isLocked ? "Unlock" : "Lock", systemImage: tile.isLocked ? "lock.open.fill" : "lock.fill")
+                        Label(L(tile.isLocked ? "Unlock" : "Lock"), systemImage: tile.isLocked ? "lock.open.fill" : "lock.fill")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 12)
                             .frame(height: 36)
@@ -559,7 +559,7 @@ struct CityScreenView: View {
                     Text(L("Production"))
                         .font(Theme.display(22))
                     Spacer()
-                    Button("Done") { showPicker = false }
+                    Button(L("Done")) { showPicker = false }
                         .font(.headline)
                         .foregroundStyle(Theme.accent)
                         .frame(minWidth: 44, minHeight: 44)
@@ -713,10 +713,10 @@ private struct PickerRow: View {
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(item.canAdd ? 0.06 : 0.025)))
         .contextMenu {
             if item.canAdd {
-                Button("Add to queue", action: add)
-                Button("Build next", action: addFirst)
+                Button(L("Add to queue"), action: add)
+                Button(L("Build next"), action: addFirst)
             }
-            Button("Details", action: info)
+            Button(L("Details"), action: info)
         }
     }
 }

@@ -11,6 +11,7 @@ import com.unciv.logic.civilization.PlayerType
 import com.unciv.logic.files.UncivFiles
 import com.unciv.logic.multiplayer.Multiplayer
 import com.unciv.models.metadata.GameSettings
+import com.unciv.models.metadata.LocaleCode
 import com.unciv.models.ruleset.RulesetCache
 import com.unciv.models.skins.SkinCache
 import com.unciv.models.tilesets.TileSetCache
@@ -111,6 +112,9 @@ open class UncivGame(val isConsoleMode: Boolean = false) : Game(), PlatformSpeci
          * - Font (hence Fonts.resetFont() inside setSkin())
          */
         settings = files.getGeneralSettings() // needed for the screen
+        settings.launchCount++ // saved with the next settings save; read by ReviewPrompt
+        // Simulator test launches (iOS --silent, --ui-script): no sound effects
+        if (System.getProperty("deciv.silent") == "true") settings.soundEffectsVolume = 0f
         Display.setScreenMode(settings.screenMode, settings)
         setAsRootScreen(GameStartScreen())  // NOT dependent on any atlas or skin
 
@@ -153,6 +157,17 @@ open class UncivGame(val isConsoleMode: Boolean = false) : Game(), PlatformSpeci
                 ImageGetter.ruleset = vanillaRuleset // so that we can enter the map editor without having to load a game first
 
                 when {
+                    // On iOS a fresh install starts in the device's language when it is one the app declares
+                    // (CFBundleLocalizations); the picker is only needed for the others
+                    settings.isFreshlyCreated && Gdx.app.type == Application.ApplicationType.iOS
+                        && LocaleCode.getSystemLanguage().isNotEmpty() -> {
+                        settings.language = LocaleCode.getSystemLanguage()
+                        settings.updateLocaleFromLanguage()
+                        settings.isFreshlyCreated = false
+                        settings.save()
+                        translations.tryReadTranslationForCurrentLanguage()
+                        setAsRootScreen(MainMenuScreen())
+                    }
                     settings.isFreshlyCreated -> setAsRootScreen(LanguagePickerScreen())
                     deepLinkedMultiplayerGame == null -> setAsRootScreen(MainMenuScreen())
                     else -> tryLoadDeepLinkedGame()
@@ -462,7 +477,7 @@ private fun logRunningThreads() {
 
     companion object {
         //region AUTOMATICALLY GENERATED VERSION DATA - DO NOT CHANGE THIS REGION, INCLUDING THIS COMMENT
-        val VERSION = Version("4.21.11", 1289)
+        val VERSION = Version("4.21.11", 1291)
         //endregion
 
         /**

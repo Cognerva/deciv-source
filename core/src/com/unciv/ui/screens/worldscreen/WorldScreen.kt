@@ -1,6 +1,7 @@
 package com.unciv.ui.screens.worldscreen
 
 import com.unciv.ui.nativeui.GameCenterProgress
+import com.unciv.ui.nativeui.ReviewPrompt
 
 import com.unciv.ui.nativeui.WorldHudPresenter
 import com.unciv.ui.nativeui.MinimapPresenter
@@ -511,6 +512,8 @@ class WorldScreen(
             notificationsScroll.isVisible = false
             nativeUi.worldScreenUpdated(this)
             GameCenterProgress.update(gameInfo)
+            if (isPlayersTurn && !waitingForAutosave && !autoPlay.isAutoPlaying())
+                ReviewPrompt.onWorldUpdate(gameInfo, hasOpenPopups() || game.getNativeUi()?.isModalShowing() == true)
         }
     }
 

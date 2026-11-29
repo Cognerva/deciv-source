@@ -2,6 +2,7 @@ package com.unciv.ui.screens.victoryscreen
 
 import com.unciv.ui.nativeui.NativeScreenHost
 import com.unciv.ui.nativeui.VictoryPresenter
+import com.unciv.ui.nativeui.ReviewPrompt
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -102,6 +103,7 @@ class VictoryScreen(
 
     init {
         worldScreen.autoPlay.stopAutoPlay()
+        ReviewPrompt.onVictory(gameInfo)
         //**************** Set up the tabs ****************
         splitPane.setFirstWidget(tabs)
         val iconSize = Constants.headingFontSize.toFloat()

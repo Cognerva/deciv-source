@@ -1,0 +1,2 @@
+/* Declares this localization to iOS; the game text itself comes from the Unciv translation files. */
+"CFBundleDisplayName" = "DeCiv";

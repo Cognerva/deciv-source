@@ -184,6 +184,10 @@ public final class DCVNativeUI: NSObject {
             rotate(landscape: command == "rotate:landscape")
             return
         }
+        if command == "hud:hide" || command == "hud:show" {
+            overlay?.model.hudHidden = command == "hud:hide"
+            return
+        }
         NotificationCenter.default.post(name: .debugCommand, object: command)
     }
 

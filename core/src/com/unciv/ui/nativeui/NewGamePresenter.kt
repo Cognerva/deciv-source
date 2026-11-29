@@ -43,6 +43,8 @@ class NewGamePresenter(private val screen: NewGameScreen) : NativeFormPresenter(
         val id: String, val label: String, val detail: String, val symbol: String, val tint: String,
         val mapSize: String, val speed: String, val rivals: Int, val cityStates: Int,
         val era: String? = null, val victories: List<String>? = null, val turnLimit: Int? = null,
+        /** Human players sharing this device (pass and play) */
+        val humans: Int = 1,
     )
 
     private val presets = listOf(
@@ -55,6 +57,9 @@ class NewGamePresenter(private val screen: NewGameScreen) : NativeFormPresenter(
             MapSize.Medium.name, "Standard", 5, 6),
         Preset("epic", "Grand campaign", "Large map, 7 rivals, epic pace.", "crown.fill", "#cc8cfa",
             MapSize.Large.name, "Epic", 7, 10),
+        // Two people take turns on one device; Unciv's "player ready" screen hides the map between turns
+        Preset("passplay", "Pass & play", "2 players on this device, 1 AI rival. Small map, quick pace.", "person.2.fill", "#ff8a65",
+            MapSize.Small.name, "Quick", 1, 3, humans = 2),
     )
 
     override fun NativeForm.build() {
@@ -206,9 +211,10 @@ class NewGamePresenter(private val screen: NewGameScreen) : NativeFormPresenter(
     // region Presets
 
     private fun aiCount() = parameters.players.count { it.playerType == PlayerType.AI }
+    private fun humanCount() = parameters.players.count { it.playerType == PlayerType.Human }
 
     private fun currentPreset() = presets.firstOrNull {
-        map.mapSize.name == it.mapSize && parameters.speed == it.speed && aiCount() == it.rivals &&
+        map.mapSize.name == it.mapSize && parameters.speed == it.speed && aiCount() == it.rivals && humanCount() == it.humans &&
             parameters.numberOfCityStates == it.cityStates.coerceAtMost(cityStateCount()) &&
             (it.turnLimit == null || parameters.maxTurns == it.turnLimit)
     }
@@ -234,6 +240,9 @@ class NewGamePresenter(private val screen: NewGameScreen) : NativeFormPresenter(
             players.remove(surplus)
         }
         while (aiCount() < rivals) players.add(Player())
+        // Pass and play adds human seats after the first; the other presets drop them again
+        while (humanCount() < preset.humans) players.add(1, Player(playerType = PlayerType.Human))
+        while (humanCount() > preset.humans) players.remove(players.last { it.playerType == PlayerType.Human })
     }
 
     // endregion

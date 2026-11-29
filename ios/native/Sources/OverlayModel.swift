@@ -32,6 +32,8 @@ final class OverlayModel: ObservableObject {
     @Published var modal: StoryCard?
     /// A native sheet above the current mode, e.g. the options
     @Published var sheet: NativeScreen?
+    /// Store screenshots only (`ui:hud:hide` in a `--ui-script`): the world map without the HUD
+    @Published var hudHidden = false
 
     enum Curtain: Equatable { case plain, loading }
     /// Covers the game while it switches screens, see `DCVNativeUI.showCurtain`

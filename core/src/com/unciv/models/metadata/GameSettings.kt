@@ -125,6 +125,12 @@ class GameSettings {
 
     //endregion
 
+    //region DeCiv: App Store rating prompt, see ReviewPrompt
+    var launchCount = 0
+    /** Epoch milliseconds of the last rating request, 0 if never */
+    var lastReviewRequest = 0L
+    //endregion
+
     //region 4: Language
     var language: String = Constants.english
     @Transient

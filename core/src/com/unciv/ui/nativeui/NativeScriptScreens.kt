@@ -30,6 +30,14 @@ object NativeScriptScreens {
             game.settings.save()
             return
         }
+        if (name.startsWith("language:")) {
+            // Localized store screenshots: switch the game language in place (e.g. language:German)
+            game.settings.language = name.removePrefix("language:")
+            game.settings.updateLocaleFromLanguage()
+            game.settings.save()
+            game.translations.tryReadTranslationForCurrentLanguage()
+            return
+        }
         if (name == "mapEditor") return game.pushScreen(com.unciv.ui.screens.mapeditorscreen.MapEditorScreen())
         val world = game.screen as? WorldScreen ?: game.worldScreen ?: return
         if (name == "doubleTap" || name == "twoFingerTap") {
@@ -113,6 +121,28 @@ object NativeScriptScreens {
             name == "skipIdleUnits" -> {
                 // As if the player had told every idle unit to wait this turn
                 for (unit in civ.units.getDueUnits().toList()) unit.due = false
+                world.shouldUpdate = true
+            }
+            name.startsWith("zoom:") -> {
+                // Store screenshots: a closer look at the map than the default zoom
+                world.mapHolder.zoom(name.removePrefix("zoom:").toFloatOrNull() ?: return)
+                world.shouldUpdate = true
+            }
+            name.startsWith("center:") -> {
+                // Store screenshots: point the camera at a showcase spot without selecting anything
+                val tile = when (name.removePrefix("center:")) {
+                    "capital" -> civ.getCapital()?.getCenterTile()
+                    "wonder" -> civ.cities.maxByOrNull { city ->
+                        city.cityConstructions.getBuiltBuildings().count { it.isWonder } * 100 + city.population.population
+                    }?.getCenterTile()
+                    "coast" -> civ.units.getCivUnits().firstOrNull { it.baseUnit.isWaterUnit }?.getTile()
+                        ?: civ.cities.firstOrNull { it.isCoastal() }?.getCenterTile()
+                    "front" -> civ.units.getCivUnits().firstOrNull { unit ->
+                        unit.baseUnit.isMilitary && unit.getTile().neighbors.any { tile -> tile.getUnits().any { it.civ.isAtWarWith(civ) } }
+                    }?.getTile()
+                    else -> null
+                } ?: return println("[UiScript] $name: nothing to center on")
+                world.mapHolder.setCenterPosition(tile.position, immediately = true, selectUnit = false)
                 world.shouldUpdate = true
             }
             name.startsWith("autoplay:") -> {

@@ -7,9 +7,14 @@ import com.unciv.ui.components.extensions.toLabel
 import com.unciv.ui.components.input.KeyboardBinding
 import com.unciv.ui.components.input.keyShortcuts
 import com.unciv.ui.components.input.onActivation
+import com.unciv.ui.nativeui.NativeScreenHost
+import com.unciv.ui.nativeui.PlayerReadyPresenter
 import com.unciv.ui.screens.basescreen.BaseScreen
 
-class PlayerReadyScreen(worldScreen: WorldScreen) : BaseScreen() {
+class PlayerReadyScreen(worldScreen: WorldScreen) : BaseScreen(), NativeScreenHost {
+    // DeCiv: a native hand-off card on iOS; the Scene2D table below stays as the fallback
+    override val nativeScreen by lazy { PlayerReadyPresenter(worldScreen) { game.replaceCurrentScreen(worldScreen) } }
+
     init {
         val table = Table()
         table.touchable = Touchable.enabled

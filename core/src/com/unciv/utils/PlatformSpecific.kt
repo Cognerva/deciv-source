@@ -43,6 +43,9 @@ interface PlatformSpecific {
     /** Get system locale, on Android 13+ app-specific locale */
     fun getDefaultLocale(): Locale = Locale.getDefault()
 
+    /** Ask the OS to show its App Store rating prompt; the OS decides whether it appears. */
+    fun requestStoreReview() {}
+
     /** Whether this platform has the optional DeCiv StoreKit storefront. */
     fun isStoreAvailable(): Boolean = false
 
