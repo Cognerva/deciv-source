@@ -458,6 +458,7 @@ struct CityState: Decodable, Equatable {
         let rejection: String?
         let statHints: [StatValue]?
         let canAdd: Bool
+        let canReplace: Bool
         let buy: [BuyOption]
     }
 

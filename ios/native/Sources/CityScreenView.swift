@@ -8,6 +8,8 @@ struct CityScreenView: View {
     let perform: (String, UIImpactFeedbackGenerator.FeedbackStyle) -> Void
 
     @State private var showPicker = false
+    /// The picker swaps the current construction instead of adding to the queue
+    @State private var replacing = false
     @State private var detailFor: String?
     @State private var tab: Tab = .production
 
@@ -310,7 +312,7 @@ struct CityScreenView: View {
                 }
 
                 if city.canChange {
-                    Button { showPicker = true } label: {
+                    Button { replacing = false; showPicker = true } label: {
                         Label(L(city.queue.isEmpty ? "Choose production" : "Add to queue"), systemImage: "plus")
                             .font(.subheadline.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -360,9 +362,24 @@ struct CityScreenView: View {
             if let item, !item.buy.isEmpty {
                 BuyButtons(options: item.buy) { stat in perform("buy:\(entry.id):\(stat)", .medium) }
             }
+            if city.canChange {
+                Button { replacing = true; showPicker = true } label: {
+                    Label(L("Change production"), systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(Capsule().fill(Color.white.opacity(0.10)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.18)))
+                }
+                .buttonStyle(PressableStyle())
+            }
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)))
+        .contextMenu {
+            if entry.canRemove && !entry.perpetual {
+                Button(L("Remove from queue"), role: .destructive) { perform("remove:0", .light) }
+            }
+        }
     }
 
     private func queueRow(_ entry: CityState.QueueEntry, index: Int) -> some View {
@@ -556,8 +573,10 @@ struct CityScreenView: View {
                 .onTapGesture { showPicker = false }
             VStack(spacing: 0) {
                 HStack {
-                    Text(L("Production"))
+                    Text(L(replacing ? "Change production" : "Production"))
                         .font(Theme.display(22))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Spacer()
                     Button(L("Done")) { showPicker = false }
                         .font(.headline)
@@ -572,7 +591,12 @@ struct CityScreenView: View {
                             Section {
                                 ForEach(category.items) { item in
                                     PickerRow(item: item,
-                                              add: { perform("add:\(item.id)", .medium); showPicker = false },
+                                              add: {
+                                                  perform(replacing ? "replace:\(item.id)" : "add:\(item.id)", .medium)
+                                                  showPicker = false
+                                              },
+                                              canAdd: replacing ? item.canReplace : item.canAdd,
+                                              replacing: replacing,
                                               addFirst: { perform("addFirst:\(item.id)", .medium); showPicker = false },
                                               info: { detailFor = item.id; perform("select:\(item.id)", .light) },
                                               buy: { stat in perform("buy:\(item.id):\(stat)", .medium) })
@@ -659,6 +683,8 @@ struct CityScreenView: View {
 private struct PickerRow: View {
     let item: CityState.Item
     let add: () -> Void
+    let canAdd: Bool
+    let replacing: Bool
     let addFirst: () -> Void
     let info: () -> Void
     let buy: (String) -> Void
@@ -695,7 +721,7 @@ private struct PickerRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
-            .disabled(!item.canAdd)
+            .disabled(!canAdd)
 
             if !item.buy.isEmpty {
                 BuyButtons(options: item.buy, compact: true, buy: buy)
@@ -710,9 +736,9 @@ private struct PickerRow: View {
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(item.canAdd ? 0.06 : 0.025)))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(canAdd ? 0.06 : 0.025)))
         .contextMenu {
-            if item.canAdd {
+            if item.canAdd && !replacing {
                 Button(L("Add to queue"), action: add)
                 Button(L("Build next"), action: addFirst)
             }

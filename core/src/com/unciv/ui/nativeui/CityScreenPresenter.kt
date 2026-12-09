@@ -209,6 +209,8 @@ class CityScreenPresenter(private val screen: CityScreen) {
                         val canAdd = generalAddAllowed && constructions.isBuildable(construction)
                             && !(perpetual && constructions.isBeingConstructedOrEnqueued(construction.name))
                         put("canAdd", canAdd)
+                        put("canReplace", screen.canChangeState && !city.isPuppet() && constructions.isBuildable(construction)
+                            && constructions.constructionQueue.firstOrNull() != construction.name)
                         array("buy") { putBuyOptions(construction) }
                     }
                 }
@@ -297,7 +299,7 @@ class CityScreenPresenter(private val screen: CityScreen) {
 
     /**
      * Ids: `exit`, `prev`, `next`, `add:<name>`, `addFirst:<name>`, `remove:<index>`,
-     * `raise:<index>`, `lower:<index>`, `buy:<name>:<Stat>`, `select:<name>`, `deselect`,
+     * `replace:<name>`, `raise:<index>`, `lower:<index>`, `buy:<name>:<Stat>`, `select:<name>`, `deselect`,
      * `sell:<name>`, `focus:<CityFocus>`, `reset`, `avoidGrowth`, `tile:buy`, `tile:lock`,
      * `tile:unlock`.
      */
@@ -319,6 +321,20 @@ class CityScreenPresenter(private val screen: CityScreen) {
                 }
                 if (id.startsWith("addFirst")) city.tryAddToQueueConstruction(construction, addToTop = true)
                 else city.tryAddToQueue(construction.name)
+                city.tryReassignPopulation()
+            }
+            "replace" -> {
+                // Swap the current construction for another; its progress stays saved for later
+                val construction = constructions.getConstruction(argument)
+                if (!screen.canChangeState || city.isPuppet() || !constructions.isBuildable(construction)) return
+                val queue = constructions.constructionQueue
+                if (queue.firstOrNull() == construction.name) return
+                if (queue.isNotEmpty()) city.tryRemoveFromQueue(0, false)
+                if (construction is Building && construction.hasCreateOneImprovementUnique()) {
+                    screen.startPickTileForCreatesOneImprovement(construction, Stat.Gold, false)
+                    return
+                }
+                city.tryAddToQueueConstruction(construction, addToTop = true)
                 city.tryReassignPopulation()
             }
             "remove" -> {

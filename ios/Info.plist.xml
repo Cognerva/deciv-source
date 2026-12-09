@@ -227,9 +227,9 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.1</string>
+    <string>1.1.2</string>
     <key>CFBundleVersion</key>
-    <string>1293</string>
+    <string>1294</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UIApplicationSceneManifest</key>
