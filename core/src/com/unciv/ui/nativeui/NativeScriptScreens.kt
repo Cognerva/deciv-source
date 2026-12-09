@@ -97,8 +97,28 @@ object NativeScriptScreens {
                 civ.policies.addCulture(civ.policies.getCultureNeededForNextPolicy())
                 world.shouldUpdate = true
             }
-            name == "battle" -> {
-                // An enemy next to one of our melee units, selected as its target: the battle preview
+            name == "cityBattle" -> {
+                // Our capital bombarding an enemy scout: the city card with Enter sits under the battle
+                // preview, the widest pairing on a portrait phone (support report, 2026-12-08)
+                val enemyCiv = runCatching { civ.gameInfo.getBarbarianCivilization() }.getOrNull()
+                    ?: civ.gameInfo.getAliveMajorCivs().firstOrNull { it != civ && civ.isAtWarWith(it) }
+                    ?: return println("[UiScript] cityBattle: no enemy civ")
+                val city = civ.getCapital() ?: return println("[UiScript] cityBattle: no capital")
+                val target = city.getCenterTile().getTilesInDistance(2)
+                    .firstOrNull { it.isLand && !it.isImpassible() && it.getUnits().none() && !it.isCityCenter() }
+                    ?: return println("[UiScript] cityBattle: no free tile near ${city.name}")
+                val enemy = civ.gameInfo.tileMap.placeUnitNearTile(target.position, "Scout", enemyCiv)
+                    ?: return println("[UiScript] cityBattle: could not place")
+                println("[UiScript] cityBattle: ${city.name} vs ${enemy.name} at ${enemy.getTile().position}")
+                city.attackedThisTurn = false
+                civ.cache.updateViewableTiles()
+                world.bottomUnitTable.citySelected(city)
+                world.mapHolder.onTileClicked(world.selectedGameView.getTile(enemy.getTile()))
+                world.shouldUpdate = true
+            }
+            name == "battle" || name == "battle:promote" -> {
+                // An enemy next to one of our melee units, selected as its target: the battle preview.
+                // battle:promote gives the unit a promotion to pick, so its card shows Promote.
                 val enemyCiv = runCatching { civ.gameInfo.getBarbarianCivilization() }.getOrNull()
                     ?: civ.gameInfo.getAliveMajorCivs().firstOrNull { it != civ && civ.isAtWarWith(it) }
                     ?: return println("[UiScript] battle: no enemy civ")
@@ -112,6 +132,7 @@ object NativeScriptScreens {
                 val enemy = civ.gameInfo.tileMap.placeUnitNearTile(target.position, "Spearman", enemyCiv) ?: return println("[UiScript] battle: could not place")
                 println("[UiScript] battle: ${unit.name} at ${unit.getTile().position} vs ${enemy.name} at ${enemy.getTile().position}")
                 unit.currentMovement = unit.getMaxMovement().toFloat()
+                if (name == "battle:promote") unit.promotions.XP = unit.promotions.xpForNextPromotion()
                 civ.cache.updateViewableTiles()
                 val view = world.selectedGameView
                 world.bottomUnitTable.selectUnit(view.getForeignMapUnitView(unit).tryGetMapUnitView()!!)

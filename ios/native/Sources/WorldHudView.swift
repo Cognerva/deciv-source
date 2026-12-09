@@ -78,15 +78,17 @@ struct WorldHudView: View {
                 VStack(alignment: .leading, spacing: short ? 8 : 10) {
                     if let battle = hud.battle {
                         BattleCard(battle: battle) { perform("battle:\($0)", .heavy) }
-                            .frame(maxWidth: compact ? .infinity : 460)
-                            .padding(.trailing, compact ? 12 : 0)
+                            // Portrait phone: exactly the screen less the margins, so a wider card below
+                            // (a city with Enter, a unit with Promote) can never stretch it off screen
+                            .frame(width: compact ? max(proxy.size.width - 24, 0) : nil)
+                            .frame(maxWidth: compact ? nil : 460)
                             .interactiveRegion("battle")
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     if short && !compact && hud.unit != nil && !hud.unitActions.isEmpty {
                         // Landscape phone: actions beside the unit card keep the middle of the map clear
                         HStack(alignment: .bottom, spacing: 10) {
-                            selectionCard(compact: phone)
+                            selectionCard(compact: phone, narrow: false)
                             unitActions(maxWidth: max(200, proxy.size.width - 24 - 300 - 10 - 64))
                         }
                     } else {
@@ -94,7 +96,7 @@ struct WorldHudView: View {
                             unitActions(maxWidth: compact ? proxy.size.width - 24 : min(620, proxy.size.width * (short ? 0.62 : 0.6)))
                         }
                         // Portrait phone: the card leaves room for the folded minimap button beside it
-                        selectionCard(compact: phone)
+                        selectionCard(compact: phone, narrow: compact)
                             .padding(.trailing, compact && selected ? HudIconButton.size + 8 : 0)
                     }
                 }
@@ -300,14 +302,15 @@ struct WorldHudView: View {
 
     // MARK: Selection
 
+    /// `narrow`: a portrait phone, where the card shares the width with the folded minimap button.
     @ViewBuilder
-    private func selectionCard(compact: Bool) -> some View {
+    private func selectionCard(compact: Bool, narrow: Bool) -> some View {
         if let unit = hud.unit {
-            UnitCard(unit: unit, hasIdleUnits: hud.hasIdleUnits, compact: compact, perform: perform)
+            UnitCard(unit: unit, hasIdleUnits: hud.hasIdleUnits, compact: compact, narrow: narrow, perform: perform)
                 .interactiveRegion("unitCard")
                 .transition(.move(edge: .leading).combined(with: .opacity))
         } else if let city = hud.city {
-            CityCard(city: city, perform: perform)
+            CityCard(city: city, narrow: narrow, perform: perform)
                 .interactiveRegion("cityCard")
                 .transition(.move(edge: .leading).combined(with: .opacity))
         } else if hud.hasIdleUnits {
@@ -563,12 +566,14 @@ struct UnitCard: View {
     let unit: WorldHudState.Unit
     let hasIdleUnits: Bool
     let compact: Bool
+    /// Portrait phone: a smaller badge and a Promote button that drops its label when space is short
+    var narrow = false
     let perform: (String, UIImpactFeedbackGenerator.FeedbackStyle) -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: narrow ? 10 : 12) {
             CivBadge(icon: unit.icon, fallback: "person.fill", outer: unit.outerColor, inner: unit.innerColor,
-                     health: Double(unit.health) / 100, size: 58)
+                     health: Double(unit.health) / 100, size: narrow ? 50 : 58)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -579,7 +584,7 @@ struct UnitCard: View {
                         Tag(text: L("[\(unit.health)] HP"), color: unit.health < 40 ? Palette.unhappiness : Palette.gold)
                     }
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: narrow ? 8 : 10) {
                     UnitStat(symbol: "figure.walk", text: unit.movement)
                     if unit.strength > 0 { UnitStat(symbol: "shield.lefthalf.filled", text: "\(unit.strength)") }
                     if unit.rangedStrength > 0 { UnitStat(symbol: "scope", text: "\(unit.rangedStrength)") }
@@ -620,32 +625,69 @@ struct UnitCard: View {
                 .font(.system(size: 10, weight: .heavy))
                 .foregroundStyle(.secondary)
             Meter(value: Double(unit.xp) / Double(max(unit.xpNext, 1)), color: unit.canPromote ? Palette.gold : Palette.science)
-                .frame(width: 70)
+                .frame(minWidth: narrow ? 24 : 70, maxWidth: 70)
             Text("\(unit.xp)/\(unit.xpNext)")
                 .font(Theme.number(.caption2, weight: .medium))
                 .foregroundStyle(.secondary)
+                .fixedSize()
             if unit.canPromote {
-                Button { perform("unit:promote", .medium) } label: {
-                    Label(L("Promote"), systemImage: "star.fill")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 10)
-                        .frame(height: 26)
-                        .modifier(PrimaryCapsule())
-                }
-                .buttonStyle(PressableStyle())
+                FittingLabel(narrow: narrow) { promoteButton(labelled: $0) }
             }
+        }
+    }
+
+    private func promoteButton(labelled: Bool) -> some View {
+        Button { perform("unit:promote", .medium) } label: {
+            Group {
+                if labelled {
+                    Label(L("Promote"), systemImage: "star.fill")
+                } else {
+                    Image(systemName: "star.fill")
+                }
+            }
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .modifier(PrimaryCapsule())
+            .fixedSize()
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L("Promote"))
+    }
+}
+
+/// The labelled form of a button when it fits, otherwise its icon alone. Only narrow cards ever drop
+/// the label; iOS 15 has no ViewThatFits, so there narrow cards always show the icon.
+struct FittingLabel<Content: View>: View {
+    let narrow: Bool
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        if !narrow {
+            content(true)
+        } else if #available(iOS 16, *) {
+            ViewThatFits(in: .horizontal) {
+                content(true)
+                content(false)
+            }
+        } else {
+            content(false)
         }
     }
 }
 
 struct CityCard: View {
     let city: WorldHudState.City
+    /// Portrait phone: a smaller badge and an Enter button that drops its label when space is short.
+    /// Otherwise a city that can bombard is too wide for a 390-point phone and stretches the battle
+    /// card above it off screen (support report, 2026-12-08).
+    var narrow = false
     let perform: (String, UIImpactFeedbackGenerator.FeedbackStyle) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: narrow ? 8 : 12) {
             CivBadge(icon: "", fallback: "building.columns.fill", outer: city.outerColor, inner: city.innerColor,
-                     health: Double(city.health) / Double(max(city.maxHealth, 1)), size: 58)
+                     health: Double(city.health) / Double(max(city.maxHealth, 1)), size: narrow ? 50 : 58)
             VStack(alignment: .leading, spacing: 6) {
                 Text(city.name)
                     .font(Theme.display(18, weight: .semibold))
@@ -658,24 +700,30 @@ struct CityCard: View {
                 // Numbers never wrap; a long city name truncates instead
                 .fixedSize()
             }
+            .layoutPriority(1)
             if city.canEnter {
-                Button { perform("city:enter", .medium) } label: {
-                    HStack(spacing: 6) {
-                        Text(L("Enter"))
-                        Image(systemName: "arrow.right")
-                    }
-                    .font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .modifier(PrimaryCapsule())
-                    .fixedSize()
-                }
-                .buttonStyle(PressableStyle())
+                FittingLabel(narrow: narrow) { enterButton(labelled: $0) }
             }
             SmallIconButton(symbol: "xmark") { perform("unit:close", .light) }
         }
         .padding(10)
         .card(cornerRadius: 24)
+    }
+
+    private func enterButton(labelled: Bool) -> some View {
+        Button { perform("city:enter", .medium) } label: {
+            HStack(spacing: 6) {
+                if labelled { Text(L("Enter")) }
+                Image(systemName: "arrow.right")
+            }
+            .font(.subheadline.weight(.bold))
+            .padding(.horizontal, labelled ? 16 : 0)
+            .frame(width: labelled ? nil : 44, height: 40)
+            .modifier(PrimaryCapsule())
+            .fixedSize()
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L("Enter"))
     }
 }
 
